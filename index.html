@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Daily Rate">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#c2410c">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Daily Rate</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#1a1d21;--muted:#6b7280;--line:#d9dce1;--accent:#c2410c;--accent-text:#fff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1d2026;--text:#e8eaed;--muted:#9aa0a8;--line:#333843;--accent:#f97316;--accent-text:#111}}
+*{box-sizing:border-box;-webkit-text-size-adjust:100%}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,system-ui,Helvetica,Arial,sans-serif;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));min-height:100vh}
+.card{width:100%;max-width:440px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+h1{font-size:18px;margin:0 0 4px}
+.clock{color:var(--muted);font-size:14px;margin-bottom:8px}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 4px}
+input{display:block;width:100%;min-width:0;height:46px;padding:0 10px;font-size:18px;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);-webkit-appearance:none;appearance:none}
+.row{display:flex;gap:10px}
+.row>div{min-width:0}
+.c2{flex:2}.c1{flex:1}
+button{display:block;width:100%;margin-top:18px;height:50px;font-size:18px;font-weight:600;border:0;border-radius:8px;background:var(--accent);color:var(--accent-text);-webkit-appearance:none;appearance:none}
+.out{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:8px;display:none}
+.big{font-size:30px;font-weight:700}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.err{color:#dc2626}
+.wrap{overflow-x:auto;display:none}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Daily Rate Calculator</h1>
+  <div class="clock" id="clock">--:--:--</div>
+
+  <label for="vol">Volume produced so far</label>
+  <div class="row">
+    <div class="c2"><input id="vol" type="number" inputmode="decimal" step="any" placeholder="85"></div>
+    <div class="c1"><input id="unit" type="text" value="" placeholder="bbl" autocapitalize="off" autocorrect="off"></div>
+  </div>
+
+  <label for="start">Production day starts at (24-hr, HH:MM)</label>
+  <input id="start" type="text" inputmode="numeric" value="00:00" placeholder="07:00" maxlength="5">
+
+  <button id="calc" type="button">Calculate</button>
+  <div class="out" id="out"></div>
+
+  <div class="wrap" id="histwrap">
+    <table><thead><tr><th>Time</th><th>Vol</th><th>Min</th><th>Daily</th></tr></thead><tbody id="hist"></tbody></table>
+  </div>
+</div>
+<script>
+(function(){
+  function $(id){return document.getElementById(id);}
+  function pad(n){return (n<10?'0':'')+n;}
+  function fmt(d,sec){return pad(d.getHours())+':'+pad(d.getMinutes())+(sec?':'+pad(d.getSeconds()):'');}
+
+  try{
+    var s=localStorage.getItem('dayStart'); if(s) $('start').value=s;
+    var u=localStorage.getItem('unit'); if(u) $('unit').value=u;
+  }catch(e){}
+
+  function tick(){ $('clock').textContent=fmt(new Date(),true); }
+  tick(); setInterval(tick,1000);
+
+  function parseStart(v){
+    var m=/^\s*(\d{1,2}):?(\d{2})\s*$/.exec(v);
+    if(!m) return null;
+    var h=+m[1], mi=+m[2];
+    if(h>23||mi>59) return null;
+    return [h,mi];
+  }
+
+  function calc(){
+    var out=$('out'); out.style.display='block';
+    var vol=parseFloat($('vol').value);
+    var unit=$('unit').value.replace(/^\s+|\s+$/g,'');
+    var u=unit?' '+unit:'';
+    var st=parseStart($('start').value);
+    if(isNaN(vol)||vol<0){out.innerHTML='<span class="err">Enter a volume.</span>';return;}
+    if(!st){out.innerHTML='<span class="err">Day start must be HH:MM, 24-hr (e.g. 07:00).</span>';return;}
+    try{localStorage.setItem('dayStart',$('start').value);localStorage.setItem('unit',unit);}catch(e){}
+
+    var now=new Date(); now.setSeconds(0,0);
+    var start=new Date(now.getTime()); start.setHours(st[0],st[1],0,0);
+    if(start.getTime()>now.getTime()) start.setDate(start.getDate()-1);
+    var mins=Math.round((now.getTime()-start.getTime())/60000);
+    if(mins<1){out.innerHTML='<span class="err">Under 1 minute since day start. Try again in a minute.</span>';return;}
+
+    var rate=vol/mins*1440;
+    var t=fmt(now,false);
+    out.innerHTML='<div class="big">'+rate.toFixed(1)+u+'/day</div>'+
+      '<div class="sub">'+vol+u+' over '+mins+' min ('+Math.floor(mins/60)+'h '+(mins%60)+'m) as of '+t+
+      '<br>'+vol+' &divide; '+mins+' &times; 1440</div>';
+
+    $('histwrap').style.display='block';
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td>'+t+'</td><td>'+vol+'</td><td>'+mins+'</td><td><b>'+rate.toFixed(1)+'</b></td>';
+    var body=$('hist'); body.insertBefore(tr,body.firstChild);
+  }
+
+  $('calc').addEventListener('click',calc);
+  $('vol').addEventListener('keydown',function(e){if(e.key==='Enter')calc();});
+})();
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+</script>
+</body>
+</html>
