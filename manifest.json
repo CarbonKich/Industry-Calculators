@@ -1,6 +1,6 @@
 {
-  "name": "Daily Rate Calculator",
-  "short_name": "Daily Rate",
+  "name": "Field Calcs",
+  "short_name": "Field Calcs",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
